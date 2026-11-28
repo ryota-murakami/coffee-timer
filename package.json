@@ -49,6 +49,7 @@
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.1",
     "@types/react-dom": "^19.3.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
     "axe-core": "^4.14.1",
     "eslint": "^10.15.0",
     "eslint-config-next": "^16.4.6",
@@ -58,6 +59,6 @@
     "postcss": "^8.5.33",
     "prettier": "^3.10.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

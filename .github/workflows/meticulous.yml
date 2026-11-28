@@ -6,7 +6,11 @@ on:
   push:
     branches: [main]
   pull_request: {}
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      meticulous-commit-sha:
+        description: Commit to build for a Meticulous baseline
+        required: false
 
 permissions:
   actions: write
@@ -14,6 +18,9 @@ permissions:
   issues: write
   pull-requests: write
   statuses: read
+
+env:
+  METICULOUS_COMMIT_SHA: ${{ github.event.inputs['meticulous-commit-sha'] || (github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha) }}
 
 jobs:
   test:
@@ -25,34 +32,31 @@ jobs:
     timeout-minutes: 30
 
     steps:
+      - name: Ensure base tests exist
+        uses: alwaysmeticulous/report-diffs-action/ensure-base@v1
+        with:
+          api-token: ${{ secrets.METICULOUS_API_TOKEN }}
+          ref: ${{ env.METICULOUS_COMMIT_SHA }}
+
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          ref: ${{ env.METICULOUS_COMMIT_SHA }}
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: docker/setup-buildx-action@v3
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Build Meticulous image
+        uses: docker/build-push-action@v6
         with:
-          node-version: '26.12.1'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build Next.js app
-        run: pnpm build
-        env:
-          NODE_ENV: production
-          METICULOUS_BUILD: 'true'
-
-      - name: Start app
-        run: |
-          pnpm start &
-          npx wait-on http://localhost:3009/en --timeout 60000
+          context: .
+          file: .github/Dockerfile.meticulous
+          platforms: linux/amd64
+          tags: coffee-timer:${{ env.METICULOUS_COMMIT_SHA }}
+          load: true
 
       - name: Run Meticulous tests
-        uses: alwaysmeticulous/report-diffs-action/cloud-compute@v1
+        uses: alwaysmeticulous/report-diffs-action/upload-container@v1
         with:
           api-token: ${{ secrets.METICULOUS_API_TOKEN }}
-          app-url: 'http://localhost:3009'
+          image-tag: coffee-timer:${{ env.METICULOUS_COMMIT_SHA }}
+          container-health-check-endpoint: /en
