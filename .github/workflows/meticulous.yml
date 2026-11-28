@@ -38,10 +38,22 @@ jobs:
           api-token: ${{ secrets.METICULOUS_API_TOKEN }}
           ref: ${{ env.METICULOUS_COMMIT_SHA }}
 
-      - uses: actions/checkout@v4
+      - name: Check out application
+        uses: actions/checkout@v4
         with:
           persist-credentials: false
           ref: ${{ env.METICULOUS_COMMIT_SHA }}
+
+      - name: Check out Meticulous build recipe
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: .meticulous-workflow
+          sparse-checkout: |
+            /.github/Dockerfile.meticulous
+            /.github/Dockerfile.meticulous.dockerignore
+          sparse-checkout-cone-mode: false
 
       - uses: docker/setup-buildx-action@v3
 
@@ -49,7 +61,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: .github/Dockerfile.meticulous
+          file: .meticulous-workflow/.github/Dockerfile.meticulous
           platforms: linux/amd64
           tags: coffee-timer:${{ env.METICULOUS_COMMIT_SHA }}
           load: true

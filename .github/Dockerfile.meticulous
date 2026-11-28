@@ -5,7 +5,17 @@ RUN npm install --global pnpm@10.20.0
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-RUN METICULOUS_BUILD=true pnpm build
+RUN mv next.config.ts next.app-config.ts
+COPY <<'EOF' next.config.ts
+import appConfig from './next.app-config'
+
+export default {
+  ...appConfig,
+  output: 'standalone',
+  productionBrowserSourceMaps: true,
+}
+EOF
+RUN pnpm build
 
 FROM node:26.12.1-bookworm-slim
 WORKDIR /app

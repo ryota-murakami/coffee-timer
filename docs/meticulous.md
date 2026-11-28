@@ -8,7 +8,7 @@ This note records the current Meticulous behavior and the recommended setup for 
 - The recorder should be a synchronous native `<script>` in the initial server-rendered `<head>`, before application scripts. Do not use `async`, `defer`, or Next.js `Script`. This is necessary to wrap `fetch` and `XMLHttpRequest` before application code captures their native references. [Recorder installation](https://app.meticulous.ai/docs/recorder-installation) · [Capturing early requests](https://app.meticulous.ai/docs/how-to/ensure-recorder-captures-all-requests)
 - Localhost is a supported and explicitly recommended recording environment. The normal recorder, the Meticulous CLI, and existing Playwright tests can all generate sessions. [Onboarding](https://app.meticulous.ai/docs/onboarding-guide) · [Ingest existing tests](https://app.meticulous.ai/docs/session-recording/ingest-existing-tests)
 - The official setup for a server-rendered Next.js application uses `upload-container@v1`. Meticulous no longer supports the `cloud-compute` tunnel. [Next.js App Router guide](https://app.meticulous.ai/docs/frameworks/nextjs/app-router) · [Official action repository](https://github.com/alwaysmeticulous/report-diffs-action)
-- Source coverage requires browser source maps. Coffee Timer enables Next.js production browser source maps only when `METICULOUS_BUILD=true`, which the Meticulous workflow already sets, so normal production builds do not publish application source maps. [Source coverage](https://app.meticulous.ai/docs/how-to/enable-source-coverage) · [Next.js production browser source maps](https://nextjs.org/docs/app/api-reference/config/next-config-js/productionBrowserSourceMaps)
+- Source coverage requires browser source maps. The Meticulous image enables them without publishing them in ordinary production builds. [Source coverage](https://app.meticulous.ai/docs/how-to/enable-source-coverage) · [Next.js production browser source maps](https://nextjs.org/docs/app/api-reference/config/next-config-js/productionBrowserSourceMaps)
 
 ## How recording becomes a CI test
 
@@ -27,7 +27,7 @@ Therefore, “the Dashboard shows recordings” and “CI runs those recordings�
 
 Meticulous calculates source coverage from the JavaScript executed during replay. It can map generated browser bundles back to repository files when the tested app serves source maps with the same filename plus `.map`, points to them through a `sourceMappingURL`, or uses a `SourceMap` response header. [Source coverage](https://app.meticulous.ai/docs/how-to/enable-source-coverage)
 
-`next.config.ts` sets `productionBrowserSourceMaps` only when `METICULOUS_BUILD=true`; Next.js then writes browser `.js.map` files and adds `sourceMappingURL` references to the JavaScript bundles. The Meticulous image serves the maps alongside the JavaScript from the standalone server. Local development, ordinary production builds, and deployed builds remain unchanged unless the flag is explicitly enabled.
+The Meticulous image enables source maps and standalone output even when building a historical commit. Next.js writes browser `.js.map` files and adds `sourceMappingURL` references to the JavaScript bundles. The standalone server serves both the maps and the JavaScript. Ordinary production builds are unchanged.
 
 Verify the build output and HTTP behavior with:
 
@@ -154,7 +154,7 @@ Coffee Timer skips the Meticulous job for fork pull requests and Dependabot pull
 
 ## Container workflow for this repository
 
-[The Meticulous workflow](../.github/workflows/meticulous.yml) uses `ensure-base@v1` to request missing baselines and `upload-container@v1` to upload an image built from the selected commit. [The Dockerfile](../.github/Dockerfile.meticulous) packages the standalone Next.js server, its static assets and source maps, and the public files. Meticulous hosts the image for replay and checks readiness at `/en`.
+[The Meticulous workflow](../.github/workflows/meticulous.yml) uses `ensure-base@v1` to request missing baselines and `upload-container@v1` to upload an image built from the selected app commit. It takes [the Dockerfile](../.github/Dockerfile.meticulous) from the workflow revision so baselines can predate the container setup. The image packages the standalone Next.js server, its static assets and source maps, and the public files. Meticulous hosts it for replay and checks readiness at `/en`.
 
 ## Branch and first-run behavior
 
