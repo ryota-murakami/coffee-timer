@@ -17,13 +17,37 @@ const STATIC_ASSETS = [
   '/favicon.ico',
 ]
 
+const SOUND_ASSETS = [
+  '/sounds/alert-beep.mp3',
+  '/sounds/ascending-chime.mp3',
+  '/sounds/bright-ding.mp3',
+  '/sounds/cheerful-chirp.mp3',
+  '/sounds/double-ping.mp3',
+  '/sounds/melodic-bells.mp3',
+  '/sounds/notification-pop.mp3',
+  '/sounds/service-bell.mp3',
+  '/sounds/urgent-alert.mp3',
+]
+const SOUND_PRECACHE_TIMEOUT_MS = 3000
+
 // Install event - cache essential resources
 self.addEventListener('install', (event) => {
   console.log('[Service Worker] Installing...')
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
+    caches.open(STATIC_CACHE).then(async (cache) => {
       console.log('[Service Worker] Caching static assets')
-      return cache.addAll(STATIC_ASSETS)
+      await cache.addAll(STATIC_ASSETS)
+
+      // Sounds are precached for offline alarms, but a slow media response
+      // must not keep the worker installing and block notifications.
+      await Promise.race([
+        Promise.allSettled(
+          SOUND_ASSETS.map((asset) => cache.add(asset))
+        ),
+        new Promise((resolve) =>
+          setTimeout(resolve, SOUND_PRECACHE_TIMEOUT_MS)
+        ),
+      ])
     })
   )
   self.skipWaiting()
