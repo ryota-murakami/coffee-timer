@@ -14,6 +14,9 @@ export interface NotificationOptions {
   url?: string
 }
 
+const SERVICE_WORKER_READY_TIMEOUT_MS = 5000
+const SERVICE_WORKER_RESPONSE_TIMEOUT_MS = 3000
+
 /**
  * Check if notifications are supported in the browser
  */
@@ -111,7 +114,7 @@ export async function showNotification(
       registration = await Promise.race([
         navigator.serviceWorker.ready,
         new Promise<undefined>((resolve) =>
-          setTimeout(() => resolve(undefined), 3000),
+          setTimeout(() => resolve(undefined), SERVICE_WORKER_READY_TIMEOUT_MS),
         ),
       ])
     }
@@ -125,7 +128,7 @@ export async function showNotification(
           console.error('[Notifications] Service Worker response timed out')
           messageChannel.port1.close()
           resolve(false)
-        }, 3000)
+        }, SERVICE_WORKER_RESPONSE_TIMEOUT_MS)
 
         messageChannel.port1.onmessage = (event) => {
           clearTimeout(responseTimeout)
