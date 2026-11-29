@@ -64,12 +64,14 @@ export const NotificationToggle = memo(function NotificationToggle() {
     setIsTesting(true)
     try {
       if (soundPreset !== 'none' && volume > 0) {
-        try {
-          await audioManager.initialize()
-          await audioManager.play(soundPreset, volume)
-        } catch (error) {
-          console.warn('[Notifications] Test sound failed:', error)
-        }
+        void (async () => {
+          try {
+            await audioManager.initialize()
+            await audioManager.play(soundPreset, volume)
+          } catch (error) {
+            console.warn('[Notifications] Test sound failed:', error)
+          }
+        })()
       }
       await showNotification({
         title: t('testTitle'),
