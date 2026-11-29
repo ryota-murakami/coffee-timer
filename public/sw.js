@@ -2,8 +2,8 @@
 // Handles notification display, click events, and offline caching
 
 const CACHE_PREFIX = 'share-timer-'
-const STATIC_CACHE = 'share-timer-static-v4'
-const DYNAMIC_CACHE = 'share-timer-dynamic-v4'
+const STATIC_CACHE = 'share-timer-static-v5'
+const DYNAMIC_CACHE = 'share-timer-dynamic-v5'
 const CURRENT_CACHES = [STATIC_CACHE, DYNAMIC_CACHE]
 
 // Static assets to cache immediately
@@ -15,16 +15,6 @@ const STATIC_ASSETS = [
   '/badge.png',
   '/apple-touch-icon.png',
   '/favicon.ico',
-  // Current sound presets (updated Oct 2025)
-  '/sounds/alert-beep.mp3',
-  '/sounds/ascending-chime.mp3',
-  '/sounds/bright-ding.mp3',
-  '/sounds/cheerful-chirp.mp3',
-  '/sounds/double-ping.mp3',
-  '/sounds/melodic-bells.mp3',
-  '/sounds/notification-pop.mp3',
-  '/sounds/service-bell.mp3',
-  '/sounds/urgent-alert.mp3',
 ]
 
 // Install event - cache essential resources
