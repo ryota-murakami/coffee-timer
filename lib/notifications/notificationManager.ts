@@ -103,16 +103,33 @@ export async function showNotification(
   }
 
   try {
-    // Get the Service Worker registration
-    const registration = await navigator.serviceWorker.ready
+    // Prefer an already active registration; navigator.serviceWorker.ready can
+    // remain pending while a worker update is stuck installing.
+    let registration = await navigator.serviceWorker.getRegistration()
+
+    if (!registration?.active) {
+      registration = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<undefined>((resolve) =>
+          setTimeout(() => resolve(undefined), 3000),
+        ),
+      ])
+    }
 
     // Send message to Service Worker to show notification
-    if (registration.active) {
+    if (registration?.active) {
       // Create a promise to wait for the notification to be shown
       const notificationPromise = new Promise<boolean>((resolve) => {
         const messageChannel = new MessageChannel()
+        const responseTimeout = setTimeout(() => {
+          console.error('[Notifications] Service Worker response timed out')
+          messageChannel.port1.close()
+          resolve(false)
+        }, 3000)
 
         messageChannel.port1.onmessage = (event) => {
+          clearTimeout(responseTimeout)
+          messageChannel.port1.close()
           if (event.data.success) {
             console.log('[Notifications] Notification shown successfully')
             resolve(true)
