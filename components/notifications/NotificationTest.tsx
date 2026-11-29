@@ -42,10 +42,16 @@ export const NotificationTest = memo(function NotificationTest() {
   const handleTestNotification = async () => {
     setIsSending(true)
     try {
-      // Play sound
-      audioManager.play(soundPreset, volume)
+      try {
+        await audioManager.initialize()
+        if (soundPreset !== 'none' && volume > 0) {
+          await audioManager.play(soundPreset, volume)
+        }
+      } catch (error) {
+        console.warn('[NotificationTest] Failed to play sound', error)
+      }
 
-      // Show notification
+      // Show notification even when audio playback is unavailable
       const success = await showNotification({
         title: t('testTitle'),
         body: t('testBody'),
