@@ -150,11 +150,11 @@ These permissions are used to manage the status check and PR feedback. Meticulou
 
 Repository secrets other than `GITHUB_TOKEN` are not provided to workflows triggered by fork pull requests, and the fork PR `GITHUB_TOKEN` is read-only. Consequently, `METICULOUS_API_TOKEN`-dependent runs will not work normally for untrusted fork PRs unless repository policy explicitly changes that behavior; do not switch to `pull_request_target` merely to expose the token to contributor code. [GitHub secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) · [GitHub fork events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories)
 
-Coffee Timer skips the Meticulous job for fork pull requests and Dependabot pull requests, where the required repository secret is unavailable. Same-repository pull requests, main pushes, and manual dispatches continue to run the visual replay.
+When enabled, the workflow skips fork pull requests and Dependabot pull requests, where the required repository secret is unavailable. Same-repository pull requests, main pushes, and manual dispatches run the visual replay.
 
 ## Container workflow for this repository
 
-[The Meticulous workflow](../.github/workflows/meticulous.yml) uses `ensure-base@v1` to request missing baselines and `upload-container@v1` to upload an image built from the selected app commit. It takes [the Dockerfile](../.github/Dockerfile.meticulous) from the workflow revision so baselines can predate the container setup. The image packages the standalone Next.js server, its static assets and source maps, and the public files. Meticulous hosts it for replay and checks readiness at `/en`.
+[The Meticulous workflow](../.github/workflows/meticulous.yml.disabled) is disabled pending a working Meticulous project and token. When enabled, it uses `ensure-base@v1` to request missing baselines and `upload-container@v1` to upload an image built from the selected app commit. It takes [the Dockerfile](../.github/Dockerfile.meticulous) from the workflow revision so baselines can predate the container setup. The image packages the standalone Next.js server, its static assets and source maps, and the public files. Meticulous hosts it for replay and checks readiness at `/en`.
 
 ## Branch and first-run behavior
 
