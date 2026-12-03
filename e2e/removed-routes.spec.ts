@@ -189,8 +189,8 @@ test.describe('Removed account routes', () => {
       .poll(() =>
         page.evaluate(async () => {
           // Checking the name first keeps this from creating the cache it is looking for
-          if (!(await caches.has('share-timer-static-v4'))) return false
-          const staticCache = await caches.open('share-timer-static-v4')
+          if (!(await caches.has('share-timer-static-v5'))) return false
+          const staticCache = await caches.open('share-timer-static-v5')
           return (await staticCache.match('/icon-192x192.png')) !== undefined
         }),
       )
