@@ -7,9 +7,8 @@ This note records the current Meticulous behavior and the recommended setup for 
 - A recording is a **session**, but not every recorded session is automatically part of the CI test suite. Meticulous continuously chooses a coverage-maximizing subset called **Selected Sessions**. A critical flow can be forced into the suite with **Add to selected sessions**. [Manual recording](https://app.meticulous.ai/docs/how-to/manually-recording-tests) · [Session selection](https://app.meticulous.ai/docs/how-to/testing-pool)
 - The recorder should be a synchronous native `<script>` in the initial server-rendered `<head>`, before application scripts. Do not use `async`, `defer`, or Next.js `Script`. This is necessary to wrap `fetch` and `XMLHttpRequest` before application code captures their native references. [Recorder installation](https://app.meticulous.ai/docs/recorder-installation) · [Capturing early requests](https://app.meticulous.ai/docs/how-to/ensure-recorder-captures-all-requests)
 - Localhost is a supported and explicitly recommended recording environment. The normal recorder, the Meticulous CLI, and existing Playwright tests can all generate sessions. [Onboarding](https://app.meticulous.ai/docs/onboarding-guide) · [Ingest existing tests](https://app.meticulous.ai/docs/session-recording/ingest-existing-tests)
-- The official current recommendation for a server-rendered Next.js application is `upload-container@v1`. `cloud-compute@v1` is a tunnel-based fallback when a container is not practical. The `github-actions-v2` URL is the name of the setup guide; the current action major version is still `@v1`. [Next.js App Router guide](https://app.meticulous.ai/docs/frameworks/nextjs/app-router) · [Official action repository](https://github.com/alwaysmeticulous/report-diffs-action)
-- Coffee Timer currently has no Dockerfile, so its existing `cloud-compute@v1` approach is a reasonable incremental path. The official Next.js configuration documents companion assets for `/_next/static/`, but the current Meticulous API rejects that documented regex; Coffee Timer therefore uses the supported tunnel-only configuration until the upstream incompatibility is fixed.
-- Source coverage requires browser source maps. Coffee Timer enables Next.js production browser source maps only when `METICULOUS_BUILD=true`, which the Meticulous workflow already sets, so normal production builds do not publish application source maps. [Source coverage](https://app.meticulous.ai/docs/how-to/enable-source-coverage) · [Next.js production browser source maps](https://nextjs.org/docs/app/api-reference/config/next-config-js/productionBrowserSourceMaps)
+- The official setup for a server-rendered Next.js application uses `upload-container@v1`. Meticulous no longer supports the `cloud-compute` tunnel. [Next.js App Router guide](https://app.meticulous.ai/docs/frameworks/nextjs/app-router) · [Official action repository](https://github.com/alwaysmeticulous/report-diffs-action)
+- Source coverage requires browser source maps. The Meticulous image enables them without publishing them in ordinary production builds. [Source coverage](https://app.meticulous.ai/docs/how-to/enable-source-coverage) · [Next.js production browser source maps](https://nextjs.org/docs/app/api-reference/config/next-config-js/productionBrowserSourceMaps)
 
 ## How recording becomes a CI test
 
@@ -28,15 +27,13 @@ Therefore, “the Dashboard shows recordings” and “CI runs those recordings�
 
 Meticulous calculates source coverage from the JavaScript executed during replay. It can map generated browser bundles back to repository files when the tested app serves source maps with the same filename plus `.map`, points to them through a `sourceMappingURL`, or uses a `SourceMap` response header. [Source coverage](https://app.meticulous.ai/docs/how-to/enable-source-coverage)
 
-`next.config.ts` sets `productionBrowserSourceMaps` only when `METICULOUS_BUILD=true`; Next.js then writes browser `.js.map` files, adds `sourceMappingURL` references to the JavaScript bundles, and serves the maps through `next start`. The Meticulous workflow sets this build flag for both main and pull-request replay builds. Local development, ordinary production builds, and deployed builds remain unchanged unless the flag is explicitly enabled.
+The Meticulous image enables source maps and standalone output even when building a historical commit. Next.js writes browser `.js.map` files and adds `sourceMappingURL` references to the JavaScript bundles. The standalone server serves both the maps and the JavaScript. Ordinary production builds are unchanged.
 
 Verify the build output and HTTP behavior with:
 
 ```bash
-METICULOUS_BUILD=true pnpm build
-rg --files .next/static -g '*.js.map'
-kill-port 3009
-pnpm start
+docker build --platform linux/amd64 -f .github/Dockerfile.meticulous -t coffee-timer:meticulous .
+docker run --rm -e PORT=3009 -p 127.0.0.1:3009:3009 coffee-timer:meticulous
 ```
 
 Open `http://localhost:3009/en`, inspect a loaded `/_next/static/chunks/*.js` response, find its final `sourceMappingURL` comment, and request that map URL from the same chunks directory. Both requests should return HTTP `200`. After the Meticulous workflow completes, open the project **Overview**, select **View coverage & snapshots**, and use the **Sources** tab to inspect file and line coverage.
@@ -153,72 +150,11 @@ These permissions are used to manage the status check and PR feedback. Meticulou
 
 Repository secrets other than `GITHUB_TOKEN` are not provided to workflows triggered by fork pull requests, and the fork PR `GITHUB_TOKEN` is read-only. Consequently, `METICULOUS_API_TOKEN`-dependent runs will not work normally for untrusted fork PRs unless repository policy explicitly changes that behavior; do not switch to `pull_request_target` merely to expose the token to contributor code. [GitHub secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets) · [GitHub fork events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflows-in-forked-repositories)
 
-Coffee Timer skips the Meticulous job for fork pull requests and Dependabot pull requests, where the required repository secret is unavailable. Same-repository pull requests, main pushes, and manual dispatches continue to run the visual replay.
+When enabled, the workflow skips fork pull requests and Dependabot pull requests, where the required repository secret is unavailable. Same-repository pull requests, main pushes, and manual dispatches run the visual replay.
 
-## Correct `cloud-compute` workflow for this repository
+## Container workflow for this repository
 
-Official guidance now prefers `upload-container@v1` for Next.js. Coffee Timer currently uses this tunnel-only workflow:
-
-```yaml
-name: Meticulous Tests
-
-on:
-  push:
-    branches: [main]
-  pull_request: {}
-  workflow_dispatch: {}
-
-permissions:
-  actions: write
-  contents: read
-  issues: write
-  pull-requests: write
-  statuses: read
-
-jobs:
-  test:
-    if: >-
-      github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login != 'dependabot[bot]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Build Next.js app
-        run: pnpm build
-        env:
-          NODE_ENV: production
-          METICULOUS_BUILD: 'true'
-
-      - name: Start app
-        run: |
-          pnpm start &
-          npx wait-on http://localhost:3009/en --timeout 60000
-
-      - name: Run Meticulous tests
-        uses: alwaysmeticulous/report-diffs-action/cloud-compute@v1
-        with:
-          api-token: ${{ secrets.METICULOUS_API_TOKEN }}
-          app-url: 'http://localhost:3009'
-```
-
-The action's `github-token` input defaults to `${{ github.token }}`. `api-token` and `app-url` are the required single-project inputs; the other tunnel inputs are optional. [Official cloud-compute action definition](https://github.com/alwaysmeticulous/report-diffs-action/blob/main/cloud-compute/action.yml)
-
-The repository's `.github/workflows/meticulous.yml` has the essential triggers, permissions, secret, production build, live server, and `cloud-compute@v1`. The optional companion-assets inputs are intentionally disabled: on 2026-07-16, the live API returned HTTP 400 for the officially documented `^/_next/static/` regex before any replay began. The tunnel serves those static assets without the optimization, which preserves correctness while avoiding the incompatible request. Re-enable companion assets after Meticulous accepts its documented configuration. [Companion assets guide](https://app.meticulous.ai/docs/how-to/companion-assets-advanced)
+[The Meticulous workflow](../.github/workflows/meticulous.yml.disabled) is disabled pending a working Meticulous project and token. When enabled, it uses `ensure-base@v1` to request missing baselines and `upload-container@v1` to upload an image built from the selected app commit. It takes [the Dockerfile](../.github/Dockerfile.meticulous) from the workflow revision so baselines can predate the container setup. The image packages the standalone Next.js server, its static assets and source maps, and the public files. Meticulous hosts it for replay and checks readiness at `/en`.
 
 ## Branch and first-run behavior
 
