@@ -39,7 +39,7 @@ test.describe('Service worker cache lookups', () => {
       .poll(() =>
         page.evaluate(async () => {
           const precachedIcon = await caches.match('/icon-192x192.png', {
-            cacheName: 'share-timer-static-v4',
+            cacheName: 'share-timer-static-v5',
           })
           return precachedIcon !== undefined
         }),
@@ -98,7 +98,7 @@ test.describe('Service worker cache lookups', () => {
       .poll(() =>
         page.evaluate(async () => {
           const cachedTimerPage = await caches.match('/en', {
-            cacheName: 'share-timer-dynamic-v4',
+            cacheName: 'share-timer-dynamic-v5',
           })
           return cachedTimerPage !== undefined
         }),

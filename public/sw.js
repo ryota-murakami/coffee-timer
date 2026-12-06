@@ -2,8 +2,8 @@
 // Handles notification display, click events, and offline caching
 
 const CACHE_PREFIX = 'share-timer-'
-const STATIC_CACHE = 'share-timer-static-v4'
-const DYNAMIC_CACHE = 'share-timer-dynamic-v4'
+const STATIC_CACHE = 'share-timer-static-v5'
+const DYNAMIC_CACHE = 'share-timer-dynamic-v5'
 const CURRENT_CACHES = [STATIC_CACHE, DYNAMIC_CACHE]
 
 // Static assets to cache immediately
@@ -15,7 +15,9 @@ const STATIC_ASSETS = [
   '/badge.png',
   '/apple-touch-icon.png',
   '/favicon.ico',
-  // Current sound presets (updated Oct 2025)
+]
+
+const SOUND_ASSETS = [
   '/sounds/alert-beep.mp3',
   '/sounds/ascending-chime.mp3',
   '/sounds/bright-ding.mp3',
@@ -26,14 +28,26 @@ const STATIC_ASSETS = [
   '/sounds/service-bell.mp3',
   '/sounds/urgent-alert.mp3',
 ]
+const SOUND_PRECACHE_TIMEOUT_MS = 3000
 
 // Install event - cache essential resources
 self.addEventListener('install', (event) => {
   console.log('[Service Worker] Installing...')
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => {
+    caches.open(STATIC_CACHE).then(async (cache) => {
       console.log('[Service Worker] Caching static assets')
-      return cache.addAll(STATIC_ASSETS)
+      await cache.addAll(STATIC_ASSETS)
+
+      // Sounds are precached for offline alarms, but a slow media response
+      // must not keep the worker installing and block notifications.
+      await Promise.race([
+        Promise.allSettled(
+          SOUND_ASSETS.map((asset) => cache.add(asset))
+        ),
+        new Promise((resolve) =>
+          setTimeout(resolve, SOUND_PRECACHE_TIMEOUT_MS)
+        ),
+      ])
     })
   )
   self.skipWaiting()
